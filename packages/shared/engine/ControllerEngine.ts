@@ -2,6 +2,7 @@ import { SolarAllocator } from "./SolarAllocator.ts";
 import { Trace } from "./Trace.ts";
 import { StepOrchestrator } from "./StepOrchestrator.ts";
 import { solarOnlyConfig, solarOnlyCushionW } from "./SolarOnly.ts";
+import { recordSwitch, replaySwitches } from "./StartLimit.ts";
 import type {
   EngineInput,
   EngineOutput,
@@ -18,7 +19,11 @@ export class ControllerEngine {
 
   decide(input: EngineInput): EngineOutput {
     const { vehicles, activeBlockout, energy, now, timestamp } = input;
-    if (!input.config.chargingEnabled) {
+    // Charging off after a safety trip still keeps the car stopped until the
+    // pause ends; charging turned off any other way leaves the car alone.
+    const paused = !input.config.chargingEnabled &&
+      input.config.pausedUntil != null;
+    if (!input.config.chargingEnabled && !paused) {
       const decisions = new Map(
         vehicles.map((vehicle): [string, VehicleDecision] => [vehicle.id, {
           action: "none",
@@ -71,7 +76,7 @@ export class ControllerEngine {
             cs.allocatedAmps,
             cushionW,
           ),
-        });
+        }, paused ? StepOrchestrator.PAUSED_ORDER : StepOrchestrator.ORDER);
         // The settle clocks only run while their own step keeps deciding;
         // any other outcome starts them again.
         this.controlStates.set(vehicle.id, {
@@ -79,12 +84,27 @@ export class ControllerEngine {
           solarReadySince: null,
           ...(solarOnly ? { pendingAmps: null, pendingSince: null } : {}),
           ...stateUpdates,
+          ...recordSwitch(cs, decision.action, timestamp),
         });
         return [vehicle.id, decision];
       }),
     );
 
     return { decisions, controlStates: this.controlStates };
+  }
+
+  // Restores the starts and stops made before a restart, so the start
+  // limit still counts them. The controller calls it once, with the last
+  // hour of its log.
+  seedSwitches(
+    vehicleId: string,
+    switches: ReadonlyArray<{ action: "start" | "stop"; at: number }>,
+  ): void {
+    const ordered = [...switches].sort((a, b) => a.at - b.at);
+    this.controlStates.set(vehicleId, {
+      ...this.getControlState(vehicleId),
+      ...replaySwitches(ordered),
+    });
   }
 
   // Read a vehicle's control state (for the orchestrator's event emission).

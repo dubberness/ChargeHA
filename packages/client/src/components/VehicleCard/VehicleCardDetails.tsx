@@ -6,6 +6,7 @@ import {
   ListOrdered,
   Plug,
   PlugZap,
+  ShieldAlert,
   ShieldBan,
   Thermometer,
   Unplug,
@@ -26,6 +27,7 @@ const VISIBLE_REASONS = new Set([
   "cooldown",
   "battery_priority",
   "conditioning",
+  "safety_pause",
 ]);
 
 const REASON_ICONS: Record<string, LucideIcon> = {
@@ -36,6 +38,7 @@ const REASON_ICONS: Record<string, LucideIcon> = {
   cooldown: CloudSun,
   battery_priority: BatteryCharging,
   conditioning: Thermometer,
+  safety_pause: ShieldAlert,
 };
 
 const REASON_COLORS: Record<string, "blue" | "orange"> = {
@@ -46,6 +49,7 @@ const REASON_COLORS: Record<string, "blue" | "orange"> = {
   cooldown: "orange",
   battery_priority: "orange",
   conditioning: "blue",
+  safety_pause: "orange",
 };
 
 interface VehicleCardDetailsProps {

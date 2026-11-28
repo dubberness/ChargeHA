@@ -35,6 +35,10 @@ export interface ControllerConfig {
   timezone: string;
   ampDebounceThreshold: number;
   ampDebounceSettleMinutes: number;
+  // Set while charging is paused after a safety trip: when it resumes (ms).
+  // The car is kept stopped until then. With charging off and this unset,
+  // the engine leaves every car alone.
+  pausedUntil?: number | null;
 }
 
 // Vehicle identity + config fields the engine needs. Flattened from the
@@ -114,6 +118,12 @@ export interface VehicleControlState {
   // When a solar-only blockout first saw enough surplus to start a charge.
   // Null unless it is waiting for that surplus to hold.
   solarReadySince: number | null;
+  // When the engine decided to start this vehicle (ms), oldest first. Only
+  // starts inside START_LIMIT.windowMs are kept.
+  recentStarts: number[];
+  // The last start or stop the engine decided, so a repeated start is
+  // counted once.
+  lastSwitch: "start" | "stop" | null;
 }
 
 // ---- Engine output types ----
@@ -137,6 +147,7 @@ export type DecisionReason =
   | "away_from_home"
   | "no_state"
   | "conditioning"
+  | "safety_pause"
   | "idle";
 
 // A single vehicle's decision — what to do, not how to do it.
@@ -209,5 +220,7 @@ export function createControlState(): VehicleControlState {
     pendingAmps: null,
     pendingSince: null,
     solarReadySince: null,
+    recentStarts: [],
+    lastSwitch: null,
   };
 }

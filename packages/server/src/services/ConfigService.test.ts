@@ -145,6 +145,17 @@ describe("ConfigService", () => {
       expect(internal.systemAlert).toBe("");
     });
 
+    it("ends a safety pause either way", async () => {
+      const resumeAt = new Date("2026-01-01T01:00:00.000Z");
+      await service.disableChargingForSafetyTrip(tripAlert, resumeAt);
+      await service.setCharging({ chargingEnabled: false });
+      expect((await service.getInternal()).chargingResumeAt).toBe("");
+
+      await service.disableChargingForSafetyTrip(tripAlert, resumeAt);
+      await service.setCharging({ chargingEnabled: true });
+      expect((await service.getInternal()).chargingResumeAt).toBe("");
+    });
+
     it("keeps the reason when chargingEnabled is not saved", async () => {
       await service.disableChargingForSafetyTrip(tripAlert);
       await service.setCharging({ priorityChargingEnabled: true });
@@ -161,6 +172,14 @@ describe("ConfigService", () => {
       expect(charging.chargingEnabled).toBe(false);
       expect(internal.chargingDisabledReason).toBe("safety_trip");
       expect(JSON.parse(internal.systemAlert)).toEqual(tripAlert);
+      expect(internal.chargingResumeAt).toBe("");
+    });
+
+    it("records when a paused trip turns charging back on", async () => {
+      const resumeAt = new Date("2026-01-01T01:00:00.000Z");
+      await service.disableChargingForSafetyTrip(tripAlert, resumeAt);
+      const internal = await service.getInternal();
+      expect(internal.chargingResumeAt).toBe("2026-01-01T01:00:00.000Z");
     });
   });
 

@@ -142,6 +142,26 @@ export class Steps {
     }
   }
 
+  // ---- Safety pause ----
+
+  // Charging is paused after a safety trip. A car that starts itself is
+  // stopped, and nothing is started until the pause ends.
+  static safetyPause({ state, config, timestamp }: StepContext): EvalResult {
+    const resumesAt = config.pausedUntil ?? timestamp;
+    const minutes = Math.max(1, Math.ceil((resumesAt - timestamp) / 60_000));
+    return {
+      decision: {
+        action: state.isCharging ? "stop" : "none",
+        reason: "safety_pause",
+        detail: state.isCharging
+          ? `Stop — paused after a safety trip, resumes in ${minutes} min`
+          : `Paused after a safety trip — resumes in ${minutes} min`,
+        targetAmps: null,
+      },
+      trace: [Trace.safetyPause(minutes)],
+    };
+  }
+
   // ---- Schedules ----
 
   static blockout({ state, activeBlockout }: StepContext): EvalResult {

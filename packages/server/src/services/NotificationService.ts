@@ -146,6 +146,8 @@ export class NotificationService {
     if (payload.eventType === "safety_trip") return payload;
     const reason = await this.db.getConfig("charging_disabled_reason");
     if (reason !== "safety_trip") return payload;
+    // A paused trip turns charging back on by itself.
+    if (await this.db.getConfig("charging_resume_at")) return payload;
     return {
       ...payload,
       message: `${payload.message}\n\n${SAFETY_TRIP_REMINDER}`,

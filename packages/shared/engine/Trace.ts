@@ -15,6 +15,8 @@ export type TraceName =
   | "steady_solar"
   | "grace_period"
   | "conditioning"
+  | "start_limit"
+  | "safety_pause"
   | "solar_allocation";
 
 // One diagnostic line recorded while a step runs. Purely informational —
@@ -254,6 +256,20 @@ export class Trace {
     return {
       check: "grace_period",
       result: `active (${elapsedSec}s < ${graceSec}s)`,
+    };
+  }
+
+  static startLimit(starts: number, waitMinutes: number): StepTrace {
+    return {
+      check: "start_limit",
+      result: `${starts} starts in the last hour — next in ${waitMinutes} min`,
+    };
+  }
+
+  static safetyPause(minutes: number): StepTrace {
+    return {
+      check: "safety_pause",
+      result: `paused after a safety trip — resumes in ${minutes} min`,
     };
   }
 

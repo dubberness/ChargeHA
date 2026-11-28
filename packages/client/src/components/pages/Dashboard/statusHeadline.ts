@@ -33,6 +33,7 @@ const WAITING_TITLES: Record<string, string> = {
   battery_priority: "Home battery is charging first",
   displaced: "Waiting for a higher-priority vehicle",
   charging_disabled: "Charging is turned off",
+  safety_pause: "Paused after a safety trip",
 };
 
 const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);

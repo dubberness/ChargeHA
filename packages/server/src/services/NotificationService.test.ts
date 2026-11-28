@@ -148,6 +148,21 @@ describe("NotificationService", () => {
       );
     });
 
+    it("adds no reminder while a safety trip only pauses charging", async () => {
+      await db.setConfig("notification_provider", "mock");
+      await db.setConfig("notification_enabled_events", "vehicle_plugged_in");
+      await db.setConfig("charging_disabled_reason", "safety_trip");
+      await db.setConfig("charging_resume_at", "2026-01-01T01:00:00.000Z");
+
+      await service.notify(
+        "vehicle_plugged_in",
+        "Plugged In",
+        "Car 1 plugged in.",
+      );
+
+      expect(provider.sentPayloads[0].message).toBe("Car 1 plugged in.");
+    });
+
     it("adds no reminder when the user turned charging off", async () => {
       await db.setConfig("notification_provider", "mock");
       await db.setConfig("notification_enabled_events", "vehicle_plugged_in");

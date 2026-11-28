@@ -298,10 +298,16 @@ export class NotificationListener {
   // ── Safety ──────────────────────────────────────────────────────────────
 
   private onSafetyTrip(data: EventMap["safety_trip"]): void {
+    const cause =
+      `${data.vehicleName} had ${data.cycles} start/stop cycles in ${data.windowMinutes} minutes.`;
     this.notificationService.notify(
       "safety_trip",
-      "Safety Trip — Charging Disabled",
-      `${data.vehicleName} had ${data.cycles} start/stop cycles in ${data.windowMinutes} minutes. Charging has been automatically disabled to prevent oscillation. Re-enable from Settings when ready.`,
+      data.pausedMinutes === null
+        ? "Safety Trip — Charging Disabled"
+        : "Safety Trip — Charging Paused",
+      data.pausedMinutes === null
+        ? `${cause} It was the second trip today, so charging has been disabled. Re-enable from Settings when ready.`
+        : `${cause} Charging is paused to prevent oscillation and turns back on by itself in ${data.pausedMinutes} minutes.`,
       { vehicleName: data.vehicleName, vehicleId: data.vehicleId },
     );
   }

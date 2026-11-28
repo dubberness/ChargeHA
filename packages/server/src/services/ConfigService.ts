@@ -109,20 +109,34 @@ export class ConfigService {
   async setCharging(input: Partial<ChargingConfig>): Promise<void> {
     await this.writeSectionRaw(serializeSection(chargingConfigDef, input));
     if (input.chargingEnabled === undefined) return;
-    await this.setInternal(
-      input.chargingEnabled
-        ? { chargingDisabledReason: null, systemAlert: "" }
-        : { chargingDisabledReason: "user" },
-    );
+    // Either way the user has decided, so any safety pause is over.
+    if (!input.chargingEnabled) {
+      await this.setInternal({
+        chargingDisabledReason: "user",
+        chargingResumeAt: "",
+      });
+      return;
+    }
+    await this.setInternal({
+      chargingDisabledReason: null,
+      systemAlert: "",
+      chargingResumeAt: "",
+    });
   }
 
-  async disableChargingForSafetyTrip(alert: SystemAlert): Promise<void> {
+  // A trip with a resume time pauses charging until then; without one,
+  // charging stays off until it is turned back on.
+  async disableChargingForSafetyTrip(
+    alert: SystemAlert,
+    resumeAt: Date | null = null,
+  ): Promise<void> {
     await this.writeSectionRaw(
       serializeSection(chargingConfigDef, { chargingEnabled: false }),
     );
     await this.setInternal({
       chargingDisabledReason: "safety_trip",
       systemAlert: JSON.stringify(alert),
+      chargingResumeAt: resumeAt?.toISOString() ?? "",
     });
   }
 

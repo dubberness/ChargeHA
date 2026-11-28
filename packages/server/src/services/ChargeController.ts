@@ -16,6 +16,7 @@ import {
   selectActiveBlockout,
   selectActiveChargeSchedule,
   SOLAR_ONLY,
+  START_LIMIT,
   Trace,
 } from "@chargeha/shared/engine";
 import type {
@@ -27,6 +28,7 @@ import type {
   StepTrace,
   VehicleDecision,
 } from "@chargeha/shared/engine";
+import type { InternalConfig } from "@chargeha/shared/configSections";
 import type { AppDatabase } from "../db/AppDatabase.ts";
 import type {
   ChargerRow,
@@ -102,6 +104,7 @@ export class ChargeController {
   private readonly planner: SchedulePlanner | null;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private loopCount = 0;
+  private startsSeeded = false;
 
   constructor(
     vehicleManager: VehicleManager,
@@ -148,6 +151,7 @@ export class ChargeController {
   // the loaded config, with controllerLoopSeconds set to the wait before the next loop, so the scheduler needs no redundant DB round-trip.
   async runOnce(): Promise<ControllerConfig> {
     const traceId = createTraceId();
+    if (!this.startsSeeded) await this.seedRecentStarts();
     const config = await this.loadConfig();
     const { self, passive } = await this.splitByControlPath();
     const targets = this.buildChargerTargets(self);
@@ -833,12 +837,39 @@ export class ChargeController {
     return scheduleTargets(s, target);
   }
 
+  // The engine keeps the start limit's count in memory, so a restart would
+  // forget the last hour's starts. Read them back from the log once.
+  private async seedRecentStarts(): Promise<void> {
+    this.startsSeeded = true;
+    try {
+      const rows = await this.db.getRecentStateChanges(
+        Math.ceil(START_LIMIT.windowMs / 60_000),
+      );
+      const switches = rows
+        .filter((row) => row.action === "start" || row.action === "stop")
+        .map((row) => ({
+          vehicleId: row.vehicleId,
+          action: row.action as "start" | "stop",
+          at: Date.parse(`${row.timestamp.replace(" ", "T")}Z`),
+        }));
+      Map.groupBy(switches, (row) => row.vehicleId).forEach((rows, id) =>
+        this.engine.seedSwitches(id, rows)
+      );
+    } catch (error) {
+      this.logger.warn(
+        "Could not read recent starts for the start limit:",
+        error,
+      );
+    }
+  }
+
   private async loadConfig(): Promise<ControllerConfig> {
-    const [charging, solar, battery, system] = await Promise.all([
+    const [charging, solar, battery, system, internal] = await Promise.all([
       this.configService.getCharging(),
       this.configService.getSolar(),
       this.configService.getBattery(),
       this.configService.getSystem(),
+      this.configService.getInternal(),
     ]);
 
     return {
@@ -861,6 +892,19 @@ export class ChargeController {
       batteryPriorityLimit: battery.batteryPriorityLimit,
       priorityChargingEnabled: charging.priorityChargingEnabled,
       timezone: system.timezone,
+      pausedUntil: safetyPauseEnd(charging.chargingEnabled, internal),
     };
   }
+}
+
+// When a safety trip's pause ends (ms), while charging is off for one. Null
+// when charging is on, was turned off by the user, or stays off for the day.
+function safetyPauseEnd(
+  chargingEnabled: boolean,
+  internal: InternalConfig,
+): number | null {
+  if (chargingEnabled) return null;
+  if (internal.chargingDisabledReason !== "safety_trip") return null;
+  const resumeAt = Date.parse(internal.chargingResumeAt);
+  return Number.isNaN(resumeAt) ? null : resumeAt;
 }
