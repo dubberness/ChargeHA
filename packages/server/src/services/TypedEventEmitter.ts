@@ -80,6 +80,9 @@ export interface EventMap {
     vehicleName: string;
     cycles: number;
     windowMinutes: number;
+    // How long charging is paused before it turns back on by itself. Null
+    // when it stays off until turned back on.
+    pausedMinutes: number | null;
   };
   controller_blockout_charge: {
     vehicleId: string;

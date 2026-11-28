@@ -1,4 +1,5 @@
 import type { AppDatabase } from "../db/AppDatabase.ts";
+import type { SystemAlert } from "../db/types.ts";
 import {
   type BatteryConfig,
   batteryConfigDef,
@@ -105,9 +106,38 @@ export class ConfigService {
 
   // ── Typed section setters ──────────────────────────────────────────────
 
-  setCharging(input: Partial<ChargingConfig>): Promise<void> {
-    const kvPairs = serializeSection(chargingConfigDef, input);
-    return this.writeSectionRaw(kvPairs);
+  async setCharging(input: Partial<ChargingConfig>): Promise<void> {
+    await this.writeSectionRaw(serializeSection(chargingConfigDef, input));
+    if (input.chargingEnabled === undefined) return;
+    // Either way the user has decided, so any safety pause is over.
+    if (!input.chargingEnabled) {
+      await this.setInternal({
+        chargingDisabledReason: "user",
+        chargingResumeAt: "",
+      });
+      return;
+    }
+    await this.setInternal({
+      chargingDisabledReason: null,
+      systemAlert: "",
+      chargingResumeAt: "",
+    });
+  }
+
+  // A trip with a resume time pauses charging until then; without one,
+  // charging stays off until it is turned back on.
+  async disableChargingForSafetyTrip(
+    alert: SystemAlert,
+    resumeAt: Date | null = null,
+  ): Promise<void> {
+    await this.writeSectionRaw(
+      serializeSection(chargingConfigDef, { chargingEnabled: false }),
+    );
+    await this.setInternal({
+      chargingDisabledReason: "safety_trip",
+      systemAlert: JSON.stringify(alert),
+      chargingResumeAt: resumeAt?.toISOString() ?? "",
+    });
   }
 
   setSolar(input: Partial<SolarConfig>): Promise<void> {

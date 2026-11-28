@@ -366,11 +366,25 @@ describe("NotificationListener", () => {
         ...VEH,
         cycles: 4,
         windowMinutes: 60,
+        pausedMinutes: null,
       });
       const n = notificationService.notifications[0];
       expect(n.eventType).toBe("safety_trip");
       expect(n.title).toBe("Safety Trip — Charging Disabled");
       expect(n.message).toContain("4 start/stop cycles in 60 minutes");
+      expect(n.message).toContain("Re-enable from Settings");
+    });
+
+    it("says when a paused trip turns charging back on", () => {
+      eventEmitter.emit("safety_trip", {
+        ...VEH,
+        cycles: 2,
+        windowMinutes: 60,
+        pausedMinutes: 60,
+      });
+      const n = notificationService.notifications[0];
+      expect(n.title).toBe("Safety Trip — Charging Paused");
+      expect(n.message).toContain("turns back on by itself in 60 minutes");
     });
   });
 

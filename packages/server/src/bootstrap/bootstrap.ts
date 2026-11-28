@@ -265,7 +265,12 @@ function startBackgroundServices(
     new Logger("ChargeController", logLevel),
     solarPlanner,
   );
-  new Overseer(db, eventEmitter, new Logger("Overseer", logLevel));
+  new Overseer(
+    db,
+    configService,
+    eventEmitter,
+    new Logger("Overseer", logLevel),
+  );
 }
 
 // Construction order matters: energyManager → configService →

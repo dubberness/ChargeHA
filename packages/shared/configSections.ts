@@ -338,6 +338,18 @@ export const internalConfigDef = defineSection({
     schema: z.string(),
     default: "",
   },
+  chargingDisabledReason: {
+    key: "charging_disabled_reason",
+    schema: z.enum(["user", "safety_trip"]).nullable(),
+    default: null,
+  },
+  // When charging paused by a safety trip turns back on (ISO). Empty when
+  // nothing is paused: a second trip in a day leaves charging off.
+  chargingResumeAt: {
+    key: "charging_resume_at",
+    schema: z.string(),
+    default: "",
+  },
   wizardStep: {
     key: "wizard_step",
     schema: z.string().nullable(),

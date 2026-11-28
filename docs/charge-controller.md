@@ -26,7 +26,9 @@ The controller is split into two layers:
 Each cycle (`ChargeController.runOnce()`):
 
 1. Load config from DB via `ConfigService` (charging, solar, battery, system)
-2. If `chargingEnabled` is `false`, the engine returns `none` for all vehicles
+2. If `chargingEnabled` is `false`, the engine returns `none` for all vehicles,
+   unless a safety trip has paused charging: then it only keeps each car stopped
+   until the pause ends (see [overseer.md](overseer.md))
 3. Load all charging points and schedules from DB
 4. Get the latest energy snapshot from the `EnergyPoller`
 5. For each vehicle, call `VehicleManager.requestState()` with context
@@ -328,6 +330,9 @@ When available solar can't sustain minimum charging amps:
 3. **Cooldown** — The vehicle won't restart charging for the cooldown duration
    (default 15 minutes), even if solar recovers. This prevents rapid on/off
    cycling.
+4. **Start limit** — On top of that, a vehicle is started at most twice in 61
+   minutes (Charge Now excepted), so the controller's own cycling never trips
+   the safety cut-out. See [overseer.md](overseer.md#start-limit).
 
 ### Solar+Grid fallback
 
@@ -512,9 +517,13 @@ The engine tracks in-memory state per vehicle (not persisted to DB):
 | `pendingAmps`            | Debounced target amps waiting to settle                                 |
 | `pendingSince`           | Timestamp when pendingAmps was first seen                               |
 | `solarReadySince`        | When a solar-only blockout first saw enough surplus to start a charge   |
+| `recentStarts`           | Starts in the last 61 minutes, for the start limit                      |
+| `lastSwitch`             | The last start or stop decided, so a retried start is counted once      |
 
 This state is lost on server restart, which is safe — grace periods, cooldowns,
-and debounce state will simply reset.
+and debounce state will simply reset. The start limit's history is the
+exception: the controller reads the last hour's starts and stops back from
+`controller_logs` on its first loop.
 
 ## Config keys
 
